@@ -1,4 +1,6 @@
-import { test, expect } from './fixtures';
+import { fillParticipants } from '../src/actions/forms';
+import * as ui from '../src/selectors';
+import { test, expect } from '../fixtures';
 
 const preferenceKey = 'sendaboop:language:v1';
 
@@ -7,17 +9,19 @@ test.describe('Korean device language', () => {
 
   test('automatically translates the main form, navigation, and validation', async ({ page }, testInfo) => {
     await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    await expect(ui.documentRoot(page)).toHaveAttribute('lang', 'ko');
     await expect(page.getByText('귀여운 부프를 보내세요!', { exact: true })).toBeVisible();
     await expect(page.getByText('소개', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('sender-name-input')).toHaveAttribute('placeholder', '이름을 입력하세요');
-    await page.getByTestId('sender-name-input').fill('민지');
-    await page.getByTestId('sender-email-input').fill('not-an-email');
-    await page.getByTestId('recipient-name-input').fill('Alex');
-    await page.getByTestId('recipient-email-input').fill('alex@example.com');
-    await page.locator('[data-testid^="animal-"]').first().click();
-    await page.getByTestId('send-button').click();
-    await expect(page.getByTestId('sender-email-error')).toHaveText('올바른 이메일 주소를 입력해 주세요');
+    await expect(ui.senderNameInput(page)).toHaveAttribute('placeholder', '이름을 입력하세요');
+    await fillParticipants(page, {
+      senderName: '민지',
+      senderEmail: 'not-an-email',
+      recipientName: 'Alex',
+      recipientEmail: 'alex@example.com',
+    });
+    await ui.animals(page).first().click();
+    await ui.sendButton(page).click();
+    await expect(ui.senderEmailError(page)).toHaveText('올바른 이메일 주소를 입력해 주세요');
     const screenshot = testInfo.outputPath('korean-main.png');
     await page.screenshot({ path: screenshot, fullPage: true });
     await testInfo.attach('Korean main form', { path: screenshot, contentType: 'image/png' });
@@ -25,20 +29,20 @@ test.describe('Korean device language', () => {
 
   test('changing language preserves drafts and an explicit English choice survives navigation and reload', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByTestId('sender-name-input')).toHaveAttribute('placeholder', '이름을 입력하세요');
-    await page.getByTestId('sender-name-input').fill('민지');
-    await page.getByTestId('message-input').fill('Hello! 안녕!');
-    await page.getByTestId('language-toggle').click();
+    await expect(ui.senderNameInput(page)).toHaveAttribute('placeholder', '이름을 입력하세요');
+    await ui.senderNameInput(page).fill('민지');
+    await ui.messageInput(page).fill('Hello! 안녕!');
+    await ui.languageToggle(page).click();
     await expect(page.getByText('Send A Boop!', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('message-input')).toHaveValue('Hello! 안녕!');
+    await expect(ui.messageInput(page)).toHaveValue('Hello! 안녕!');
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), preferenceKey)).toBe('en');
     await page.getByText('Contact', { exact: true }).click();
     await expect(page.getByText('Get in Touch', { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await page.getByTestId('home-link').click();
-    await expect(page.getByTestId('message-input').filter({ visible: true })).toHaveValue('Hello! 안녕!');
-    await page.getByTestId('language-toggle').click();
+    await expect(ui.documentRoot(page)).toHaveAttribute('lang', 'en');
+    await ui.homeLink(page).click();
+    await expect(ui.messageInput(page).filter({ visible: true })).toHaveValue('Hello! 안녕!');
+    await ui.languageToggle(page).click();
     await expect(page.getByText('귀여운 부프를 보내세요!', { exact: true }).filter({ visible: true })).toBeVisible();
   });
 
@@ -49,16 +53,18 @@ test.describe('Korean device language', () => {
       await route.fulfill({ status: 200, json: { success: true, pendingVerification: true } });
     });
     await page.goto('/');
-    await expect(page.getByTestId('sender-name-input')).toHaveAttribute('placeholder', '이름을 입력하세요');
-    await page.getByTestId('sender-name-input').fill('민지');
-    await page.getByTestId('sender-email-input').fill('minji@example.com');
-    await page.getByTestId('recipient-name-input').fill('Alex');
-    await page.getByTestId('recipient-email-input').fill('alex@example.com');
-    await page.getByTestId('message-input').fill('My own words. 안녕!');
-    await page.locator('[data-testid^="animal-"]').first().click();
-    await page.getByTestId('send-button').click();
+    await expect(ui.senderNameInput(page)).toHaveAttribute('placeholder', '이름을 입력하세요');
+    await fillParticipants(page, {
+      senderName: '민지',
+      senderEmail: 'minji@example.com',
+      recipientName: 'Alex',
+      recipientEmail: 'alex@example.com',
+    });
+    await ui.messageInput(page).fill('My own words. 안녕!');
+    await ui.animals(page).first().click();
+    await ui.sendButton(page).click();
     await expect(page.getByText('이메일을 확인해 주세요!', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('send-another-button')).toBeInViewport();
+    await expect(ui.sendAnotherButton(page)).toBeInViewport();
     expect(payload).toMatchObject({ locale: 'ko', clientPlatform: 'web', senderName: '민지', recipientName: 'Alex', message: 'My own words. 안녕!' });
     await expect(page.getByText('Alex님에게 부프를 보내려면 이메일의 확인 링크를 눌러 주세요. 링크는 24시간 동안 유효합니다.', { exact: true })).toBeVisible();
   });
@@ -66,12 +72,12 @@ test.describe('Korean device language', () => {
   test('contact validation, server errors, and confirmation are localized', async ({ page }) => {
     await page.goto('/contact');
     await expect(page.getByText('문의하기', { exact: true })).toBeVisible();
-    await page.getByPlaceholder('이름을 입력하세요').fill('민지');
-    await page.getByPlaceholder('your@email.com').fill('invalid');
-    await page.getByPlaceholder('어떤 이야기를 전하고 싶으신가요?').fill('안녕하세요!');
+    await ui.koreanContactName(page).fill('민지');
+    await ui.contactEmail(page).fill('invalid');
+    await ui.koreanContactMessage(page).fill('안녕하세요!');
     await page.getByText('보내기', { exact: true }).click();
     await expect(page.getByText('올바른 이메일 주소를 입력해 주세요', { exact: true })).toBeVisible();
-    await page.getByPlaceholder('your@email.com').fill('minji@example.com');
+    await ui.contactEmail(page).fill('minji@example.com');
     await page.route('**/api/contact', (route) => route.fulfill({ status: 500, json: { error: 'Failed to send message' } }));
     await page.getByText('보내기', { exact: true }).click();
     await expect(page.getByText('메시지를 보내지 못했습니다', { exact: true })).toBeVisible();
@@ -91,7 +97,7 @@ test.describe('Korean device language', () => {
     });
     await page.goto('/contact');
     await expect(page.getByText('문의하기', { exact: true })).toBeVisible();
-    await page.getByPlaceholder('이름을 입력하세요').fill('민지');
+    await ui.koreanContactName(page).fill('민지');
     await expect(page.getByText('이 기기에 내용을 저장하지 못했습니다. 입력한 내용을 잃지 않도록 앱을 열어 두세요.', { exact: true })).toBeVisible();
     const dialog = page.waitForEvent('dialog');
     const click = page.getByText('소개', { exact: true }).click();
@@ -100,7 +106,7 @@ test.describe('Korean device language', () => {
     await confirmation.dismiss();
     await click;
     await expect(page).toHaveURL(/\/contact$/);
-    await expect(page.getByPlaceholder('이름을 입력하세요')).toHaveValue('민지');
+    await expect(ui.koreanContactName(page)).toHaveValue('민지');
   });
 });
 
@@ -108,7 +114,7 @@ test('a Korean verification email language hint works in an English browser', as
   await page.route('**/api/verify-boop/**', (route) => route.fulfill({ status: 400, json: { success: false, error: 'Token expired' } }));
   await page.goto('/app-verify?token=test&lang=ko');
   await expect(page.getByText('확인 링크가 만료되었습니다. 부프를 다시 보내 주세요.', { exact: true })).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await expect(ui.documentRoot(page)).toHaveAttribute('lang', 'ko');
 });
 
 test.describe('Unsupported device language', () => {
@@ -116,7 +122,7 @@ test.describe('Unsupported device language', () => {
   test('falls back to English and can save a Korean preference', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Send A Boop!', { exact: true })).toBeVisible();
-    await page.getByTestId('language-toggle').click();
+    await ui.languageToggle(page).click();
     await expect(page.getByText('귀여운 부프를 보내세요!', { exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), preferenceKey)).toBe('ko');
     await page.reload();

@@ -1,4 +1,5 @@
-import { test, expect } from './fixtures';
+import * as ui from '../src/selectors';
+import { test, expect } from '../fixtures';
 
 test('app verification links work in a browser when the native app cannot open', async ({ page }) => {
   let verificationRequests = 0;
@@ -12,7 +13,7 @@ test('app verification links work in a browser when the native app cannot open',
     });
   });
   await page.goto('/app-verify?token=fallback-token');
-  await expect(page.getByTestId('verify-success')).toBeVisible();
+  await expect(ui.verifySuccess(page)).toBeVisible();
   await expect(page.getByText('Test Friend is going to love this!')).toBeVisible();
   expect(verificationRequests).toBe(1);
 });
@@ -25,7 +26,7 @@ for (const [error, message] of [
   test(`app verification fallback handles ${error}`, async ({ page }) => {
     await page.route('**/api/verify-boop/**', (route) => route.fulfill({ status: 400, json: { success: false, error } }));
     await page.goto('/app-verify?token=test-token');
-    await expect(page.getByTestId('verify-error')).toBeVisible();
+    await expect(ui.verifyError(page)).toBeVisible();
     await expect(page.getByText(message, { exact: true })).toBeVisible();
   });
 }

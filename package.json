@@ -14,7 +14,7 @@
     "test:desktop": "playwright test --project=chromium",
     "test:mobile": "playwright test --project=mobile-safari",
     "test:report": "playwright show-report",
-    "test:localization": "playwright test e2e/localization.spec.ts",
+    "test:localization": "playwright test playwright-tests/tests/localization.spec.ts",
     "test:unit": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {

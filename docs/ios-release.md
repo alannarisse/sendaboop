@@ -96,7 +96,7 @@ Focused local checks:
 
 ```sh
 node --import tsx --test tests/verification-links.test.ts
-npx playwright test e2e/app-verification.spec.ts
+npx playwright test playwright-tests/tests/app-verification.spec.ts
 ```
 
 Reference: https://docs.expo.dev/linking/ios-universal-links/

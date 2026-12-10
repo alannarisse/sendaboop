@@ -177,7 +177,10 @@ assets/              Bundled fonts, app icons, and mobile images
 public/              Static web assets and publicly hosted email images
   images/og-image.png  Social sharing preview shown above
 server/              Express API, email templates, and verification logic
-e2e/                 Playwright browser tests
+playwright-tests/tests/          Browser specs
+playwright-tests/src/selectors/  Shared page locators
+playwright-tests/src/actions/    Reusable form interactions
+playwright-tests/fixtures/       API isolation fixture
 docs/                Design notes and iOS release instructions
 app.json             Expo app identity and platform configuration
 eas.json             Native build and submission profiles
@@ -223,7 +226,7 @@ primary protection. Clearing app data or browser storage removes saved drafts.
 Run the mocked draft regression checks with:
 
 ```bash
-npx playwright test e2e/form-drafts.spec.ts e2e/contact.spec.ts
+npx playwright test playwright-tests/tests/form-drafts.spec.ts playwright-tests/tests/contact.spec.ts
 ```
 
 
