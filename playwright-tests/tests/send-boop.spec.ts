@@ -1,4 +1,6 @@
-import { test, expect } from './fixtures';
+import { fillParticipants } from '../src/actions/forms';
+import * as ui from '../src/selectors';
+import { test, expect } from '../fixtures';
 
 test.describe('Send a Boop - Main Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -7,99 +9,107 @@ test.describe('Send a Boop - Main Page', () => {
 
   test('should display the main screen with animal selector and form', async ({ page }) => {
     // Check header content
-    await expect(page.locator('text=Send A Boop!')).toBeVisible();
+    await expect(page.getByText('Send A Boop!')).toBeVisible();
 
     // Check animal grid is displayed (animals are randomized, so check for first few from static list)
-    const animalGrid = page.locator('[data-testid^="animal-"]');
+    const animalGrid = ui.animals(page);
     await expect(animalGrid.first()).toBeVisible();
 
     // Check form fields are present
-    await expect(page.getByTestId('sender-name-input')).toBeVisible();
-    await expect(page.getByTestId('sender-email-input')).toBeVisible();
-    await expect(page.getByTestId('recipient-name-input')).toBeVisible();
-    await expect(page.getByTestId('recipient-email-input')).toBeVisible();
-    await expect(page.getByTestId('message-input')).toBeVisible();
+    await expect(ui.senderNameInput(page)).toBeVisible();
+    await expect(ui.senderEmailInput(page)).toBeVisible();
+    await expect(ui.recipientNameInput(page)).toBeVisible();
+    await expect(ui.recipientEmailInput(page)).toBeVisible();
+    await expect(ui.messageInput(page)).toBeVisible();
 
     // Check send button is present
-    const sendButton = page.getByTestId('send-button');
+    const sendButton = ui.sendButton(page);
     await expect(sendButton).toBeVisible();
   });
 
   test('should allow selecting an animal and show heart badge', async ({ page }) => {
     // Click on first available animal
-    const firstAnimal = page.locator('[data-testid^="animal-"]').first();
+    const firstAnimal = ui.animals(page).first();
     await firstAnimal.click();
 
     // Check that the animal has the selected style (coral border)
     // The component applies a different borderColor when selected
-    await expect(firstAnimal).toHaveCSS('border-color', 'rgb(248, 113, 113)');
+    await expect(ui.selectedAnimal(page)).toHaveCSS('border-color', 'rgb(248, 113, 113)');
   });
 
   test('should disable sending when a required field is cleared', async ({ page }) => {
-    await page.locator('[data-testid^="animal-"]').first().click();
-    await page.getByTestId('sender-name-input').fill('Sender');
-    await page.getByTestId('sender-email-input').fill('sender@example.com');
-    await page.getByTestId('recipient-name-input').fill('Friend');
-    await page.getByTestId('recipient-email-input').fill('friend@example.com');
-    await expect(page.getByTestId('send-button')).not.toHaveAttribute('aria-disabled', 'true');
-    await page.getByTestId('sender-name-input').fill('');
-    await expect(page.getByTestId('send-button')).toHaveAttribute('aria-disabled', 'true');
+    await ui.animals(page).first().click();
+    await fillParticipants(page, {
+      senderName: 'Sender',
+      senderEmail: 'sender@example.com',
+      recipientName: 'Friend',
+      recipientEmail: 'friend@example.com',
+    });
+    await expect(ui.sendButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await ui.senderNameInput(page).fill('');
+    await expect(ui.sendButton(page)).toHaveAttribute('aria-disabled', 'true');
   });
 
   test('should show validation error for invalid sender email', async ({ page }) => {
     // Fill form with invalid email
-    await page.getByTestId('sender-name-input').fill('John');
-    await page.getByTestId('sender-email-input').fill('invalid-email');
-    await page.getByTestId('recipient-name-input').fill('Jane');
-    await page.getByTestId('recipient-email-input').fill('jane@example.com');
+    await fillParticipants(page, {
+      senderName: 'John',
+      senderEmail: 'invalid-email',
+      recipientName: 'Jane',
+      recipientEmail: 'jane@example.com',
+    });
 
     // Select an animal
-    await page.locator('[data-testid^="animal-"]').first().click();
+    await ui.animals(page).first().click();
 
     // Try to submit
-    await page.getByTestId('send-button').click();
+    await ui.sendButton(page).click();
 
     // Check for email validation error
-    await expect(page.getByTestId('sender-email-error')).toContainText('valid email');
+    await expect(ui.senderEmailError(page)).toContainText('valid email');
   });
 
   test('should show validation error for invalid recipient email', async ({ page }) => {
     // Fill form with invalid recipient email
-    await page.getByTestId('sender-name-input').fill('John');
-    await page.getByTestId('sender-email-input').fill('john@example.com');
-    await page.getByTestId('recipient-name-input').fill('Jane');
-    await page.getByTestId('recipient-email-input').fill('not-an-email');
+    await fillParticipants(page, {
+      senderName: 'John',
+      senderEmail: 'john@example.com',
+      recipientName: 'Jane',
+      recipientEmail: 'not-an-email',
+    });
 
     // Select an animal
-    await page.locator('[data-testid^="animal-"]').first().click();
+    await ui.animals(page).first().click();
 
     // Try to submit
-    await page.getByTestId('send-button').click();
+    await ui.sendButton(page).click();
 
     // Check for email validation error
-    await expect(page.getByTestId('recipient-email-error')).toContainText('valid email');
+    await expect(ui.recipientEmailError(page)).toContainText('valid email');
   });
 
   test('should limit message to 280 characters', async ({ page }) => {
     // Fill message with long text
     const longMessage = 'a'.repeat(300);
-    await page.getByTestId('message-input').fill(longMessage);
+    await ui.messageInput(page).fill(longMessage);
 
     // Check that message is truncated
-    const messageInput = page.getByTestId('message-input');
+    const messageInput = ui.messageInput(page);
     const value = await messageInput.inputValue();
     expect(value.length).toBeLessThanOrEqual(280);
   });
 
   test('should keep send button disabled when no animal is selected', async ({ page }) => {
     // Fill all form fields without selecting animal
-    await page.getByTestId('sender-name-input').fill('John');
-    await page.getByTestId('sender-email-input').fill('john@example.com');
-    await page.getByTestId('recipient-name-input').fill('Jane');
-    await page.getByTestId('recipient-email-input').fill('jane@example.com');
+    await fillParticipants(page, {
+      senderName: 'John',
+      senderEmail: 'john@example.com',
+      recipientName: 'Jane',
+      recipientEmail: 'jane@example.com',
+    });
 
     // Button should still be disabled without animal selection (React Native Web uses aria-disabled)
-    const sendButton = page.getByTestId('send-button');
+    const sendButton = ui.sendButton(page);
     await expect(sendButton).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -119,22 +129,24 @@ test.describe('Send a Boop - Main Page', () => {
     });
 
     // Select an animal
-    await page.locator('[data-testid^="animal-"]').first().click();
+    await ui.animals(page).first().click();
 
     // Fill form
-    await page.getByTestId('sender-name-input').fill('Test Sender');
-    await page.getByTestId('sender-email-input').fill('sender@test.com');
-    await page.getByTestId('recipient-name-input').fill('Test Recipient');
-    await page.getByTestId('recipient-email-input').fill('recipient@test.com');
-    await page.getByTestId('message-input').fill('This is a test boop!');
+    await fillParticipants(page, {
+      senderName: 'Test Sender',
+      senderEmail: 'sender@test.com',
+      recipientName: 'Test Recipient',
+      recipientEmail: 'recipient@test.com',
+    });
+    await ui.messageInput(page).fill('This is a test boop!');
 
     // Submit form
-    await page.getByTestId('send-button').click();
+    await ui.sendButton(page).click();
 
     // Wait for navigation to success screen with pending state
-    await expect(page.getByTestId('success-screen')).toBeVisible();
-    await expect(page.locator('text=Check Your Email!')).toBeVisible();
-    await expect(page.locator('text=sender@test.com')).toBeVisible();
+    await expect(ui.successScreen(page)).toBeVisible();
+    await expect(page.getByText('Check Your Email!')).toBeVisible();
+    await expect(page.getByText('sender@test.com')).toBeVisible();
   });
 
   test('should display API error message on failure', async ({ page }) => {
@@ -148,19 +160,21 @@ test.describe('Send a Boop - Main Page', () => {
     });
 
     // Select an animal
-    await page.locator('[data-testid^="animal-"]').first().click();
+    await ui.animals(page).first().click();
 
     // Fill form
-    await page.getByTestId('sender-name-input').fill('Test Sender');
-    await page.getByTestId('sender-email-input').fill('sender@test.com');
-    await page.getByTestId('recipient-name-input').fill('Test Recipient');
-    await page.getByTestId('recipient-email-input').fill('recipient@test.com');
+    await fillParticipants(page, {
+      senderName: 'Test Sender',
+      senderEmail: 'sender@test.com',
+      recipientName: 'Test Recipient',
+      recipientEmail: 'recipient@test.com',
+    });
 
     // Submit form
-    await page.getByTestId('send-button').click();
+    await ui.sendButton(page).click();
 
     // Check error message is displayed
-    await expect(page.getByTestId('api-error')).toBeVisible();
+    await expect(ui.apiError(page)).toBeVisible();
   });
 
   test('should navigate back to main screen from success screen', async ({ page }) => {
@@ -177,21 +191,23 @@ test.describe('Send a Boop - Main Page', () => {
     });
 
     // Complete the flow
-    await page.locator('[data-testid^="animal-"]').first().click();
-    await page.getByTestId('sender-name-input').fill('Sender');
-    await page.getByTestId('sender-email-input').fill('sender@test.com');
-    await page.getByTestId('recipient-name-input').fill('Recipient');
-    await page.getByTestId('recipient-email-input').fill('recipient@test.com');
-    await page.getByTestId('send-button').click();
+    await ui.animals(page).first().click();
+    await fillParticipants(page, {
+      senderName: 'Sender',
+      senderEmail: 'sender@test.com',
+      recipientName: 'Recipient',
+      recipientEmail: 'recipient@test.com',
+    });
+    await ui.sendButton(page).click();
 
     // Wait for success screen
-    await expect(page.getByTestId('success-screen')).toBeVisible();
+    await expect(ui.successScreen(page)).toBeVisible();
 
     // Click send another button
-    await page.getByTestId('send-another-button').click();
+    await ui.sendAnotherButton(page).click();
 
-    await expect(page.getByTestId('sender-name-input').filter({ visible: true })).toHaveValue('');
-    await expect(page.getByTestId('message-input').filter({ visible: true })).toHaveValue('');
+    await expect(ui.senderNameInput(page).filter({ visible: true })).toHaveValue('');
+    await expect(ui.messageInput(page).filter({ visible: true })).toHaveValue('');
   });
 });
 
@@ -208,7 +224,7 @@ test.describe('Verify Page', () => {
     });
 
     await page.goto('/verify?token=test-token');
-    await expect(page.locator('text=Verifying your boop...')).toBeVisible();
+    await expect(page.getByText('Verifying your boop...')).toBeVisible();
   });
 
   test('should show success state after verification', async ({ page }) => {
@@ -228,8 +244,8 @@ test.describe('Verify Page', () => {
     await page.goto('/verify?token=valid-test-token');
 
     // Wait for success state
-    await expect(page.locator('text=Boop Sent!')).toBeVisible();
-    await expect(page.locator('text=Test Friend is going to love this!')).toBeVisible();
+    await expect(page.getByText('Boop Sent!')).toBeVisible();
+    await expect(page.getByText('Test Friend is going to love this!')).toBeVisible();
   });
 
   test('should show error for expired token', async ({ page }) => {
@@ -248,8 +264,8 @@ test.describe('Verify Page', () => {
     await page.goto('/verify?token=expired-token');
 
     // Wait for error state
-    await expect(page.locator('text=Oops!')).toBeVisible();
-    await expect(page.locator('text=This verification link has expired')).toBeVisible();
+    await expect(page.getByText('Oops!')).toBeVisible();
+    await expect(page.getByText('This verification link has expired')).toBeVisible();
   });
 
   test('should show error for already used token', async ({ page }) => {
@@ -268,8 +284,8 @@ test.describe('Verify Page', () => {
     await page.goto('/verify?token=used-token');
 
     // Wait for error state
-    await expect(page.locator('text=Oops!')).toBeVisible();
-    await expect(page.locator('text=This boop has already been sent')).toBeVisible();
+    await expect(page.getByText('Oops!')).toBeVisible();
+    await expect(page.getByText('This boop has already been sent')).toBeVisible();
   });
 
   test('should show error for invalid token', async ({ page }) => {
@@ -288,16 +304,16 @@ test.describe('Verify Page', () => {
     await page.goto('/verify?token=invalid-token');
 
     // Wait for error state
-    await expect(page.locator('text=Oops!')).toBeVisible();
-    await expect(page.locator('text=This verification link is invalid')).toBeVisible();
+    await expect(page.getByText('Oops!')).toBeVisible();
+    await expect(page.getByText('This verification link is invalid')).toBeVisible();
   });
 
   test('should show error when no token provided', async ({ page }) => {
     await page.goto('/verify');
 
     // Wait for error state
-    await expect(page.locator('text=Oops!')).toBeVisible();
-    await expect(page.locator('text=No verification token was provided')).toBeVisible();
+    await expect(page.getByText('Oops!')).toBeVisible();
+    await expect(page.getByText('No verification token was provided')).toBeVisible();
   });
 
   test('should navigate home from success state', async ({ page }) => {
@@ -317,11 +333,11 @@ test.describe('Verify Page', () => {
     await page.goto('/verify?token=valid-token');
 
     // Wait for success and click button
-    await expect(page.locator('text=Boop Sent!')).toBeVisible();
-    await page.locator('text=Send Another Boop').click();
+    await expect(page.getByText('Boop Sent!')).toBeVisible();
+    await page.getByText('Send Another Boop').click();
 
     // Should be back on main screen (check for animal selector which is unique to home)
-    await expect(page.locator('[data-testid^="animal-"]').first()).toBeVisible();
+    await expect(ui.animals(page).first()).toBeVisible();
   });
 
   test('should navigate home from error state', async ({ page }) => {
@@ -340,32 +356,32 @@ test.describe('Verify Page', () => {
     await page.goto('/verify?token=invalid-token');
 
     // Wait for error and click button
-    await expect(page.locator('text=Oops!')).toBeVisible();
-    await page.locator('text=Try Again').click();
+    await expect(page.getByText('Oops!')).toBeVisible();
+    await page.getByText('Try Again').click();
 
     // Should be back on main screen (check for animal selector which is unique to home)
-    await expect(page.locator('[data-testid^="animal-"]').first()).toBeVisible();
+    await expect(ui.animals(page).first()).toBeVisible();
   });
 });
 
 test.describe('Navigation', () => {
   test('should navigate to About page', async ({ page }) => {
     await page.goto('/');
-    await page.locator('text=About').click();
-    await expect(page.locator('text=Who Am I?')).toBeVisible();
+    await page.getByText('About').click();
+    await expect(page.getByText('Who Am I?')).toBeVisible();
   });
 
   test('should navigate to Contact page', async ({ page }) => {
     await page.goto('/');
-    await page.locator('text=Contact').click();
+    await page.getByText('Contact').click();
     await expect(page.getByText('Get in Touch', { exact: true })).toBeVisible();
   });
 
   test('should navigate home from About page via logo', async ({ page }) => {
     await page.goto('/about');
     // Click the logo to go home
-    await page.locator('[data-testid="home-link"]').click();
+    await ui.homeLink(page).click();
     // Should be back on main screen (check for animal selector which is unique to home)
-    await expect(page.locator('[data-testid^="animal-"]').first()).toBeVisible();
+    await expect(ui.animals(page).first()).toBeVisible();
   });
 });

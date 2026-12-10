@@ -1,4 +1,5 @@
-import { test, expect } from './fixtures';
+import * as ui from '../src/selectors';
+import { test, expect } from '../fixtures';
 
 const pages = [
   { path: '/', ready: 'sender-name-input' },
@@ -20,8 +21,8 @@ test('all public routes load and produce a URL inventory', async ({ page, baseUR
     if (route.ready) await expect(page.getByTestId(route.ready)).toBeVisible();
     if (route.text) await expect(page.getByText(route.text, { exact: true })).toBeVisible();
     if (route.placeholder) await expect(page.getByPlaceholder(route.placeholder)).toBeVisible();
-    const links = await page.locator('a[href]').evaluateAll((elements) => elements.map((element) => (element as HTMLAnchorElement).href));
-    inventory.push({ path: route.path, title: await page.title(), links, formFields: await page.locator('input:visible,textarea:visible').count() });
+    const links = await ui.links(page).evaluateAll((elements) => elements.map((element) => (element as HTMLAnchorElement).href));
+    inventory.push({ path: route.path, title: await page.title(), links, formFields: await ui.visibleFields(page).count() });
   }
   expect(inventory).toHaveLength(pages.length);
   expect(inventory.find((entry) => entry.path === '/')?.formFields).toBe(5);
@@ -33,8 +34,8 @@ test('all public routes load and produce a URL inventory', async ({ page, baseUR
 
 test('the home page renders animal photos and the social preview asset is available', async ({ page, request }) => {
   await page.goto('/');
-  await expect(page.getByTestId('sender-name-input')).toBeVisible();
-  const photos = page.locator('[data-testid^="animal-"] img');
+  await expect(ui.senderNameInput(page)).toBeVisible();
+  const photos = ui.animalPhotos(page);
   await expect(photos).toHaveCount(12);
   await expect.poll(() => photos.evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   const preview = await request.get('/images/og-image.png');
